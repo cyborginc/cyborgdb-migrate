@@ -85,31 +85,31 @@ class TestCyborgDestination:
 
     def test_list_indexes(self):
         dest = self._make_dest()
-        dest._client.list_indexes.return_value = ["idx1", "idx2"]
+        dest._client.list_collections.return_value = ["idx1", "idx2"]
         assert dest.list_indexes() == ["idx1", "idx2"]
 
     def test_create_index_with_key(self):
         dest = self._make_dest()
         mock_index = MagicMock()
-        dest._client.create_index.return_value = mock_index
+        dest._client.create_collection.return_value = mock_index
 
         dest.create_index("my-idx", 768, index_key=b"k" * 32)
 
-        dest._client.create_index.assert_called_once_with(
-            index_name="my-idx",
+        dest._client.create_collection.assert_called_once_with(
+            collection_name="my-idx",
             dimension=768,
-            index_key=b"k" * 32,
+            encryption_key=b"k" * 32,
         )
         assert dest._index == mock_index
 
     def test_create_index_with_kms(self):
         dest = self._make_dest()
-        dest._client.create_index.return_value = MagicMock()
+        dest._client.create_collection.return_value = MagicMock()
 
         dest.create_index("my-idx", 1536, kms_name="aws-kms")
 
-        dest._client.create_index.assert_called_once_with(
-            index_name="my-idx",
+        dest._client.create_collection.assert_called_once_with(
+            collection_name="my-idx",
             dimension=1536,
             kms_name="aws-kms",
         )
@@ -121,7 +121,7 @@ class TestCyborgDestination:
 
     def test_create_index_with_optional_args(self):
         dest = self._make_dest()
-        dest._client.create_index.return_value = MagicMock()
+        dest._client.create_collection.return_value = MagicMock()
 
         dest.create_index(
             "my-idx",
@@ -132,7 +132,7 @@ class TestCyborgDestination:
             storage_precision="fp16",
         )
 
-        call_kwargs = dest._client.create_index.call_args[1]
+        call_kwargs = dest._client.create_collection.call_args[1]
         assert call_kwargs["metric"] == "cosine"
         assert call_kwargs["embedding_model"] == "text-embedding-3-small"
         assert call_kwargs["storage_precision"] == "fp16"
@@ -140,23 +140,23 @@ class TestCyborgDestination:
     def test_load_index(self):
         dest = self._make_dest()
         mock_index = MagicMock()
-        dest._client.load_index.return_value = mock_index
+        dest._client.load_collection.return_value = mock_index
 
         dest.load_index("existing", b"key" * 11)
 
-        dest._client.load_index.assert_called_once_with(
-            index_name="existing", index_key=b"key" * 11
+        dest._client.load_collection.assert_called_once_with(
+            collection_name="existing", encryption_key=b"key" * 11
         )
         assert dest._index == mock_index
 
     def test_load_index_without_key(self):
         """KMS-backed indexes can be loaded without an index_key."""
         dest = self._make_dest()
-        dest._client.load_index.return_value = MagicMock()
+        dest._client.load_collection.return_value = MagicMock()
 
         dest.load_index("existing")
 
-        dest._client.load_index.assert_called_once_with(index_name="existing")
+        dest._client.load_collection.assert_called_once_with(collection_name="existing")
 
     def test_upsert_batch(self):
         dest = self._make_dest()
@@ -192,8 +192,8 @@ class TestCyborgDestination:
         dest.upsert_batch(records)
 
         items = dest._index.upsert.call_args[0][0]
-        assert items[0]["contents"] == "hello"
-        assert "contents" not in items[1]
+        assert items[0]["document"] == "hello"
+        assert "document" not in items[1]
 
     def test_get_count(self):
         dest = self._make_dest()
@@ -203,8 +203,8 @@ class TestCyborgDestination:
     def test_fetch_by_ids(self):
         dest = self._make_dest()
         dest._index.get.return_value = [
-            {"id": "v1", "vector": [0.1, 0.2], "metadata": {"k": "v"}, "contents": "txt"},
-            {"id": "v2", "vector": [0.3, 0.4], "metadata": {}, "contents": None},
+            {"id": "v1", "vector": [0.1, 0.2], "metadata": {"k": "v"}, "document": "txt"},
+            {"id": "v2", "vector": [0.3, 0.4], "metadata": {}, "document": None},
         ]
         records = dest.fetch_by_ids(["v1", "v2"])
         assert len(records) == 2
@@ -213,6 +213,9 @@ class TestCyborgDestination:
         assert records[0].metadata == {"k": "v"}
         assert records[0].contents == "txt"
         assert records[1].contents is None
+        dest._index.get.assert_called_once_with(
+            ids=["v1", "v2"], include=["vector", "document", "metadata"]
+        )
 
     def test_get_index_dimension(self):
         dest = self._make_dest()
@@ -240,7 +243,7 @@ class TestCyborgDestinationBm25Passthrough:
 
     def test_create_index_passes_bm25_and_schema(self):
         dest = self._make_dest()
-        dest._client.create_index.return_value = MagicMock()
+        dest._client.create_collection.return_value = MagicMock()
 
         schema = {"title": {"filterable": True, "pattern": True}}
         dest.create_index(
@@ -253,7 +256,7 @@ class TestCyborgDestinationBm25Passthrough:
             bm25_b=0.6,
         )
 
-        call_kwargs = dest._client.create_index.call_args[1]
+        call_kwargs = dest._client.create_collection.call_args[1]
         assert call_kwargs["metadata_schema"] == schema
         assert call_kwargs["text_fields"] == ["title", "body"]
         assert call_kwargs["bm25_k1"] == 1.4
@@ -261,10 +264,10 @@ class TestCyborgDestinationBm25Passthrough:
 
     def test_create_index_omits_unset_bm25_args(self):
         dest = self._make_dest()
-        dest._client.create_index.return_value = MagicMock()
+        dest._client.create_collection.return_value = MagicMock()
 
         dest.create_index("my-idx", 128, index_key=b"k" * 32)
 
-        call_kwargs = dest._client.create_index.call_args[1]
+        call_kwargs = dest._client.create_collection.call_args[1]
         for key in ("metadata_schema", "text_fields", "bm25_k1", "bm25_b"):
             assert key not in call_kwargs

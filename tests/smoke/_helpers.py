@@ -67,7 +67,7 @@ def assert_index_present(service_url: str, dest_index_name: str) -> None:
     from cyborgdb import Client
 
     client = Client(base_url=service_url, api_key="")
-    indexes = client.list_indexes()
+    indexes = client.list_collections()
     assert dest_index_name in indexes, (
         f"destination index '{dest_index_name}' missing from server; got {indexes}"
     )

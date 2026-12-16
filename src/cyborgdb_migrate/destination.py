@@ -40,7 +40,7 @@ class CyborgDestination:
         """List existing index names."""
         if self._client is None:
             raise RuntimeError("Not connected — call connect() first")
-        return self._client.list_indexes()
+        return self._client.list_collections()
 
     def create_index(
         self,
@@ -70,11 +70,11 @@ class CyborgDestination:
             raise ValueError("create_index requires index_key or kms_name")
 
         kwargs: dict[str, Any] = {
-            "index_name": name,
+            "collection_name": name,
             "dimension": dimension,
         }
         if index_key is not None:
-            kwargs["index_key"] = index_key
+            kwargs["encryption_key"] = index_key
         if kms_name is not None:
             kwargs["kms_name"] = kms_name
         if metric:
@@ -92,7 +92,7 @@ class CyborgDestination:
         if bm25_b is not None:
             kwargs["bm25_b"] = bm25_b
 
-        self._index = self._client.create_index(**kwargs)
+        self._index = self._client.create_collection(**kwargs)
         self._index_name = name
         logger.info("Created index '%s' (dim=%d)", name, dimension)
 
@@ -100,10 +100,10 @@ class CyborgDestination:
         """Load an existing index. ``index_key`` is required for non-KMS indexes."""
         if self._client is None:
             raise RuntimeError("Not connected — call connect() first")
-        kwargs: dict[str, Any] = {"index_name": name}
+        kwargs: dict[str, Any] = {"collection_name": name}
         if index_key is not None:
-            kwargs["index_key"] = index_key
-        self._index = self._client.load_index(**kwargs)
+            kwargs["encryption_key"] = index_key
+        self._index = self._client.load_collection(**kwargs)
         self._index_name = name
         logger.info("Loaded index '%s'", name)
 
@@ -138,7 +138,7 @@ class CyborgDestination:
             if r.metadata:
                 item["metadata"] = r.metadata
             if r.contents is not None:
-                item["contents"] = r.contents
+                item["document"] = r.contents
             items.append(item)
 
         self._index.upsert(items)
@@ -154,7 +154,7 @@ class CyborgDestination:
         """Fetch vectors by ID for spot-check verification."""
         if self._index is None:
             raise RuntimeError("No index loaded — call create_index() or load_index() first")
-        results = self._index.get(ids=ids, include=["vector", "contents", "metadata"])
+        results = self._index.get(ids=ids, include=["vector", "document", "metadata"])
         records = []
         for item in results:
             records.append(
@@ -162,7 +162,7 @@ class CyborgDestination:
                     id=item["id"],
                     vector=item.get("vector", []),
                     metadata=item.get("metadata") or {},
-                    contents=item.get("contents"),
+                    contents=item.get("document"),
                 )
             )
         return records
