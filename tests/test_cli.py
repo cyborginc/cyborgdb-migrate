@@ -153,6 +153,42 @@ class TestRunHeadless:
         mock_dest.connect.assert_called_once_with("http://localhost:8000", "ck-test")
         mock_engine.run.assert_called_once()
 
+    @patch("cyborgdb_migrate.destination.CyborgDestination")
+    @patch("cyborgdb_migrate.sources.SOURCE_REGISTRY")
+    def test_unsupported_source_metric_exits_before_destination(
+        self, mock_registry, mock_dest_cls, tmp_path, monkeypatch,
+    ):
+        """A dotproduct source must fail fast — before connecting to the
+        destination and before any key file is written."""
+        monkeypatch.chdir(tmp_path)
+        config_path = _write_config(tmp_path, BASIC_CONFIG)
+
+        mock_source = MagicMock()
+        mock_source.name.return_value = "Pinecone"
+        mock_source.inspect.return_value = SourceInfo(
+            source_type="pinecone",
+            index_or_collection_name="my-index",
+            dimension=128,
+            vector_count=100,
+            metric="dotproduct",
+        )
+        mock_source_cls = MagicMock(return_value=mock_source)
+        mock_registry.items.return_value = [("Pinecone", mock_source_cls)]
+
+        mock_dest = MagicMock()
+        mock_dest_cls.return_value = mock_dest
+
+        from cyborgdb_migrate.cli import run_headless
+
+        with pytest.raises(SystemExit) as exc_info:
+            run_headless(config_path, batch_size=50, resume=False, log_file="/dev/null", quiet=True)
+        assert exc_info.value.code == 1
+
+        mock_dest.connect.assert_not_called()
+        mock_dest.create_index.assert_not_called()
+        # No key material may be left behind by the aborted run.
+        assert not list(tmp_path.glob("**/*.key"))
+
     @patch("cyborgdb.Client")
     @patch("cyborgdb_migrate.engine.MigrationEngine")
     @patch("cyborgdb_migrate.destination.CyborgDestination")

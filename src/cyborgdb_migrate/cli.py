@@ -77,7 +77,7 @@ def run_headless(
     from rich.progress import BarColumn, Progress, SpinnerColumn, TextColumn, TimeElapsedColumn
 
     from cyborgdb_migrate.config import load_config
-    from cyborgdb_migrate.destination import CyborgDestination
+    from cyborgdb_migrate.destination import SUPPORTED_METRICS, CyborgDestination
     from cyborgdb_migrate.engine import MigrationEngine
     from cyborgdb_migrate.sources import SOURCE_REGISTRY
 
@@ -116,6 +116,20 @@ def run_headless(
             f"Source: {source_info.index_or_collection_name} "
             f"({source_info.dimension}d, {source_info.vector_count:,} vectors)"
         )
+
+    # Fail fast on an unsupported source metric — before connecting to the
+    # destination and before any key material is generated or written.
+    if (
+        config.create_index
+        and source_info.metric
+        and source_info.metric not in SUPPORTED_METRICS
+    ):
+        console.print(
+            f"[red]Source index uses the '{source_info.metric}' distance metric, "
+            f"which CyborgDB does not support. "
+            f"Supported metrics: {', '.join(SUPPORTED_METRICS)}.[/red]"
+        )
+        raise SystemExit(1)
 
     # Connect to CyborgDB (version-compat check fires first; fail fast on mismatch).
     from cyborgdb_migrate.version_check import HealthUnreachable, VersionMismatch

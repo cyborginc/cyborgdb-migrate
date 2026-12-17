@@ -119,6 +119,28 @@ class TestCyborgDestination:
         with pytest.raises(ValueError, match="requires index_key or kms_name"):
             dest.create_index("my-idx", 128)
 
+    def test_create_index_rejects_unsupported_metric(self):
+        dest = self._make_dest()
+        with pytest.raises(ValueError, match="does not support the 'dotproduct'"):
+            dest.create_index("my-idx", 128, index_key=b"k" * 32, metric="dotproduct")
+        dest._client.create_collection.assert_not_called()
+
+    def test_create_index_rejects_unknown_metric(self):
+        dest = self._make_dest()
+        with pytest.raises(
+            ValueError, match="Supported metrics: cosine, euclidean, squared_euclidean"
+        ):
+            dest.create_index("my-idx", 128, index_key=b"k" * 32, metric="manhattan")
+
+    @pytest.mark.parametrize("metric", ["cosine", "euclidean", "squared_euclidean"])
+    def test_create_index_accepts_supported_metrics(self, metric):
+        dest = self._make_dest()
+        dest._client.create_collection.return_value = MagicMock()
+
+        dest.create_index("my-idx", 128, index_key=b"k" * 32, metric=metric)
+
+        assert dest._client.create_collection.call_args[1]["metric"] == metric
+
     def test_create_index_with_optional_args(self):
         dest = self._make_dest()
         dest._client.create_collection.return_value = MagicMock()

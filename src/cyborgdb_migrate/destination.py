@@ -11,6 +11,18 @@ from cyborgdb_migrate.version_check import verify_server_version
 
 logger = logging.getLogger(__name__)
 
+# Distance metrics CyborgDB supports. Source connectors can report others
+# (e.g. "dotproduct" from Milvus IP / Qdrant Dot / Weaviate dot), which must
+# be rejected before index creation — the server has no inner-product support.
+SUPPORTED_METRICS = ("cosine", "euclidean", "squared_euclidean")
+
+
+def unsupported_metric_message(metric: str) -> str:
+    return (
+        f"CyborgDB does not support the '{metric}' distance metric. "
+        f"Supported metrics: {', '.join(SUPPORTED_METRICS)}."
+    )
+
 
 class CyborgDestination:
     """Wraps CyborgDB operations for the migration tool."""
@@ -68,6 +80,8 @@ class CyborgDestination:
             raise RuntimeError("Not connected — call connect() first")
         if index_key is None and kms_name is None:
             raise ValueError("create_index requires index_key or kms_name")
+        if metric and metric not in SUPPORTED_METRICS:
+            raise ValueError(unsupported_metric_message(metric))
 
         kwargs: dict[str, Any] = {
             "collection_name": name,

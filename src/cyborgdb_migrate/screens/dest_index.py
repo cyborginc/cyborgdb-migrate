@@ -16,6 +16,7 @@ from textual.widgets import (
 )
 from textual.widgets.option_list import Option
 
+from cyborgdb_migrate.destination import SUPPORTED_METRICS, unsupported_metric_message
 from cyborgdb_migrate.widgets.key_warning import KeyWarningModal
 from cyborgdb_migrate.widgets.step_header import StepHeader
 
@@ -150,6 +151,11 @@ class DestIndexScreen(Screen):
 
         dim = self.state.source_info.dimension
         metric = self.state.source_info.metric
+
+        # Reject unsupported source metrics up front — before the key modal,
+        # so the user never confirms a key for an index that can't be created.
+        if metric and metric not in SUPPORTED_METRICS:
+            raise ValueError(unsupported_metric_message(metric))
 
         # BM25 full-text fields are fixed at create time and immutable, so
         # they have to be collected here or the index can never do BM25.
