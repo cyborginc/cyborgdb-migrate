@@ -4,7 +4,7 @@ Test data seeding for all supported source databases. Seeds SIFT-128 vectors wit
 
 ## Prerequisites
 
-1. **Dataset file** — SIFT-128 HDF5 file at `cyborgdb-core/datasets/sift-128-euclidean.hdf5` (relative to repo root). Override with `--dataset-path`.
+1. **Dataset file** — SIFT-128 HDF5 file at `../cyborgdb-core/datasets/sift-128-euclidean.hdf5` (relative to repo root). Override with `--dataset-path`.
 
 2. **Docker Compose** — starts all local databases:
 
@@ -20,7 +20,7 @@ This runs:
 | Qdrant | 6333, 6334 | `qdrant/qdrant:v1.17.0` |
 | Weaviate | 8080, 50051 | `semitechnologies/weaviate:1.36.0` |
 | Milvus | 19530 | `milvusdb/milvus:v2.5.27` |
-| CyborgDB | 8000 | `cyborginc/cyborgdb:0.15.0` |
+| CyborgDB | 8000 | `cyborginc/cyborgdb-service:0.15.0` |
 
 Milvus also starts etcd (port 2379) and RustFS (port 9000, an S3-compatible MinIO replacement) as dependencies.
 
@@ -62,7 +62,7 @@ python seed.py <target> [options]
 | Flag | Default | Description |
 |------|---------|-------------|
 | `-n, --num-vectors` | `10000` | Number of vectors to seed |
-| `--dataset-path` | `cyborgdb-core/datasets/sift-128-euclidean.hdf5` | Path to HDF5 file |
+| `--dataset-path` | `../cyborgdb-core/datasets/sift-128-euclidean.hdf5` (relative to repo root) | Path to HDF5 file |
 | `--collection-name` | *(per-target default)* | Override collection/index name |
 
 ### Target-Specific Options
@@ -128,6 +128,6 @@ Run `cyborgdb-migrate` to test migration from any seeded source into CyborgDB:
 # Interactive
 cyborgdb-migrate
 
-# Headless (example with ChromaDB)
-cyborgdb-migrate --config example-config.toml
+# Headless (edit [source] in the example config to point at a seeded database)
+cyborgdb-migrate --config ../../example-config.toml
 ```

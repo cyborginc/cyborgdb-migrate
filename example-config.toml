@@ -19,7 +19,7 @@ create_index = true
 # index_key = "hex-encoded-key-here" # Create under a key you already hold
 # key_file = "/path/to/keyfile"      # Read if present; else the generated key is saved here
 # kms_name = "aws-kms"               # Use a KMS-wrapped key instead of a generated one
-# embedding_model = "text-embedding-3-small"
+# embedding_model = "all-MiniLM-L6-v2"
 # storage_precision = "float16"      # float32 (default) | float16 | tq12 | tq8 | tq6 | tq4
 
 # Full-text (BM25) search — fixed at create time, immutable afterward.
