@@ -27,7 +27,10 @@ See [`example-config.toml`](https://github.com/cyborginc/cyborgdb-migrate/blob/m
 | `create_index` | No | `true` (default) to create a new index, `false` to use existing |
 | `kms_name` | No | Named KMS registry slot (e.g. `aws-kms`). When set on a new index, the service generates and wraps the key; combining it with `index_key`/`key_file` on create is an error. When set on an existing KMS-backed index, no key is required to load it. |
 | `embedding_model` | No | Embedding model name registered on the CyborgDB server |
-| `storage_precision` | No | Stored vector precision (`fp32` default, `fp16`) |
+| `storage_precision` | No | Stored vector precision (`float32` default, `float16`, `tq12`, `tq8`, `tq6`, `tq4`) |
+| `metadata_schema` | No | Per-field metadata indexing policy, as `[destination.metadata_schema]` entries of `{ filterable, pattern, full_text }` booleans. Only used when creating an index. |
+| `text_fields` | No | List of metadata fields to make BM25-searchable. Only used when creating an index. |
+| `bm25_k1`, `bm25_b` | No | BM25 scoring constants (service defaults `1.2` and `0.75`). Setting either requires at least one full-text field. |
 | `index_key` | No | Hex-encoded encryption key. On create, the index is created under this key; on an existing index, used to load it. |
 | `key_file` | No | Path to an encryption key file. If it exists, the key is read from it (create and load). On create, when no key is supplied, the generated key is written here. |
 
